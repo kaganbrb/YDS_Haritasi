@@ -8,13 +8,18 @@ namespace YDS_Haritasi.Data
     public static class DatabaseHelper
     {
         private static readonly string DbFilePath = Path.Combine(Application.StartupPath, "ydsharitasi.db");
-        public static string ConnectionString => $"Data Source={DbFilePath}";
+        public static string ConnectionString => $"Data Source={DbFilePath};Default Timeout=5;";
 
         public static void VeritabaniOlustur()
         {
             using (var conn = new SqliteConnection(ConnectionString))
             {
                 conn.Open();
+
+                using (var pragmaCmd = new SqliteCommand("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;", conn))
+                {
+                    pragmaCmd.ExecuteNonQuery();
+                }
 
                 string sql = @"
                     CREATE TABLE IF NOT EXISTS Kullanicilar (
@@ -64,16 +69,16 @@ namespace YDS_Haritasi.Data
                         FOREIGN KEY (KullaniciId) REFERENCES Kullanicilar(Id)
                     );
 
-                        INSERT OR IGNORE INTO Kullanicilar (AdSoyad, KullaniciAdi, Sifre, Rol)
-                        VALUES ('Yönetici', 'admin', '1234', 'Admin');
+                    INSERT OR IGNORE INTO Kullanicilar (AdSoyad, KullaniciAdi, Sifre, Rol)
+                    VALUES ('Yönetici', 'admin', '1234', 'Admin');
 
-                        INSERT OR IGNORE INTO Kullanicilar (AdSoyad, KullaniciAdi, Sifre, Rol)
-                        VALUES ('Ahmet Kaan Berber', 'ahmet', '1234', 'Ogrenci');
+                    INSERT OR IGNORE INTO Kullanicilar (AdSoyad, KullaniciAdi, Sifre, Rol)
+                    VALUES ('Ahmet Kaan Berber', 'ahmet', '1234', 'Ogrenci');
 
-                        INSERT OR IGNORE INTO Kategoriler (KategoriAdi) VALUES
-                        ('Vocabulary'), ('Grammar'), ('Cloze Test'),
-                        ('Sentence Completion'), ('Translation'), ('Reading');
-                
+                    INSERT OR IGNORE INTO Kategoriler (KategoriAdi) VALUES
+                    ('Vocabulary'), ('Grammar'), ('Cloze Test'),
+                    ('Sentence Completion'), ('Translation'), ('Reading');
+
                     CREATE TABLE IF NOT EXISTS SinavDetaylari (
                         Id INTEGER PRIMARY KEY AUTOINCREMENT,
                         SinavId INTEGER NOT NULL,
@@ -92,7 +97,7 @@ namespace YDS_Haritasi.Data
                         FOREIGN KEY (KullaniciId) REFERENCES Kullanicilar(Id),
                         FOREIGN KEY (SoruId) REFERENCES Sorular(Id)
                     );
-        ";
+                ";
 
                 using (var cmd = new SqliteCommand(sql, conn))
                 {
