@@ -48,6 +48,7 @@ namespace YDS_Haritasi.Forms
         private void InitializeComponent()
         {
             this.Text = "YDS HARİTASI — Detaylı Çözüm İnceleme";
+            this.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             this.Size = new Size(1020, 660);
             this.MinimumSize = new Size(820, 520);
             this.StartPosition = FormStartPosition.CenterScreen;

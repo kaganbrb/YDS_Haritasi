@@ -75,6 +75,8 @@ namespace YDS_Haritasi.Forms
         private void InitializeComponent()
         {
             this.Text = "YDS HARİTASI — Sınav Ekranı";
+            this.KeyPreview = true;
+            this.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             this.Size = new Size(1160, 680);
             this.MinimumSize = new Size(940, 600);
             this.StartPosition = FormStartPosition.CenterScreen;
@@ -663,5 +665,27 @@ namespace YDS_Haritasi.Forms
             new CozumIncelemeForm(sinavId).ShowDialog();
             this.Close();
         }
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+{
+    switch (keyData)
+    {
+        case Keys.A: rbA.Checked = true; return true;
+        case Keys.B: rbB.Checked = true; return true;
+        case Keys.C: rbC.Checked = true; return true;
+        case Keys.D: rbD.Checked = true; return true;
+        case Keys.E: rbE.Checked = true; return true;
+
+        case Keys.Left:
+            if (btnOnceki.Enabled) btnOnceki.PerformClick();
+            return true;
+
+        case Keys.Right:
+            if (btnSonraki.Enabled) btnSonraki.PerformClick();
+            return true;
+    }
+
+    return base.ProcessCmdKey(ref msg, keyData);
+}
+
     }
 }

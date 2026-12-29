@@ -43,6 +43,7 @@ namespace YDS_Haritasi.Forms
         private void InitializeComponent()
         {
             this.Text = "YDS HARİTASI — Öğrenci Kaydı";
+            this.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             this.Size = new Size(860, 580);
             this.MinimumSize = new Size(760, 540);
             this.StartPosition = FormStartPosition.CenterParent;

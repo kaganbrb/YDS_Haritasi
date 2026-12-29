@@ -57,6 +57,7 @@ namespace YDS_Haritasi.Forms
         private void InitializeComponent()
         {
             this.Text = "YDS HARİTASI — Soru Bankası Yönetimi";
+            this.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             this.Size = new Size(1180, 700);
             this.MinimumSize = new Size(1020, 640);
             this.StartPosition = FormStartPosition.CenterScreen;

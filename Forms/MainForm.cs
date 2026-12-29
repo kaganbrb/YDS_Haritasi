@@ -44,6 +44,7 @@ namespace YDS_Haritasi.Forms
         private void InitializeComponent()
         {
             this.Text = "YDS HARİTASI — Çalışma Alanı";
+            this.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             this.Size = new Size(1020, 620);
             this.MinimumSize = new Size(920, 560);
             this.StartPosition = FormStartPosition.CenterScreen;

@@ -42,6 +42,7 @@ namespace YDS_Haritasi.Forms
 
         private void InitializeComponent()
         {
+            this.Icon = new Icon("yds_icon.ico");
             this.Text = "YDS HARİTASI — Giriş";
             this.Size = new Size(860, 540);
             this.MinimumSize = new Size(760, 500);
