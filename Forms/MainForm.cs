@@ -52,7 +52,6 @@ namespace YDS_Haritasi.Forms
             this.MinimizeBox = true;
             this.BackColor = _renkBg;
 
-            // Sol Yan Menü (Sidebar)
             Panel pnlSidebar = new Panel
             {
                 Dock = DockStyle.Left,
@@ -249,7 +248,6 @@ namespace YDS_Haritasi.Forms
                 btnCikis, btnSonuclar, btnYanlislar, btnMini, btnSinavBasla, pnlProfil, pnlBrand
             });
 
-            // Sağ Ana Alan
             TableLayoutPanel tlpIcerik = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,

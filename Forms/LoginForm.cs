@@ -62,7 +62,6 @@ namespace YDS_Haritasi.Forms
             tlpAna.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54f));
             tlpAna.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
-            // SOL PANEL: Marka & Tanıtım Alanı
             Panel pnlSol = new Panel
             {
                 Dock = DockStyle.Fill,
@@ -120,7 +119,6 @@ namespace YDS_Haritasi.Forms
                 );
             };
 
-            // SAĞ PANEL: Modern Giriş Formu
             Panel pnlSag = new Panel
             {
                 Dock = DockStyle.Fill,

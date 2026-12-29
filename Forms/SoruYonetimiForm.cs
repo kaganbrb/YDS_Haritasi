@@ -1,6 +1,7 @@
 using System;
 using System.Data;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using Microsoft.Data.Sqlite;
 using YDS_Haritasi.Data;
@@ -23,8 +24,31 @@ namespace YDS_Haritasi.Forms
 
         private int? _seciliSoruId = null;
 
+        // Modern Renk Paleti (Slate + Indigo)
+        private readonly Color _renkKoyu = Color.FromArgb(15, 23, 42);         // #0F172A
+        private readonly Color _renkAccent = Color.FromArgb(79, 70, 229);       // #4F46E5
+        private readonly Color _renkAccentHover = Color.FromArgb(99, 102, 241); // #6366F1
+        private readonly Color _renkBg = Color.FromArgb(241, 245, 249);         // #F1F5F9
+        private readonly Color _renkYesil = Color.FromArgb(16, 185, 129);       // #10B981
+        private readonly Color _renkYesilHover = Color.FromArgb(5, 150, 105);   // #059669
+        private readonly Color _renkKirmizi = Color.FromArgb(225, 29, 72);      // #E11D48
+        private readonly Color _renkKirmiziHover = Color.FromArgb(190, 18, 60); // #BE123C
+        private readonly Color _renkAltMetin = Color.FromArgb(100, 116, 139);   // #64748B
+        private readonly Color _renkCerceve = Color.FromArgb(226, 232, 240);    // #E2E8F0
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ExStyle |= 0x02000000; // WS_EX_COMPOSITED: Alt kontrollerde titremeyi azaltır
+                return cp;
+            }
+        }
+
         public SoruYonetimiForm()
         {
+            this.DoubleBuffered = true;
             InitializeComponent();
             KategorileriYukle();
             SorulariListele();
@@ -32,243 +56,487 @@ namespace YDS_Haritasi.Forms
 
         private void InitializeComponent()
         {
-            this.Text = "YDS HARİTASI - Soru Bankası Yönetimi";
-            this.Size = new Size(1120, 680);
+            this.Text = "YDS HARİTASI — Soru Bankası Yönetimi";
+            this.Size = new Size(1180, 700);
+            this.MinimumSize = new Size(1020, 640);
             this.StartPosition = FormStartPosition.CenterScreen;
-            this.BackColor = Color.FromArgb(245, 247, 250);
-            this.FormBorderStyle = FormBorderStyle.FixedSingle;
-            this.MaximizeBox = false;
+            this.FormBorderStyle = FormBorderStyle.Sizable;
+            this.MaximizeBox = true;
+            this.MinimizeBox = true;
+            this.BackColor = _renkBg;
 
+            // ÜST BAR (Koyu Arduvaz)
             Panel pnlTop = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 55,
-                BackColor = Color.FromArgb(28, 45, 82)
+                Height = 68,
+                BackColor = _renkKoyu,
+                Padding = new Padding(26, 0, 26, 0)
             };
-            pnlTop.Controls.Add(new Label
+
+            Panel pnlDot = new Panel
             {
-                Text = "Soru Bankası Yönetimi (Admin)",
-                Font = new Font("Segoe UI", 14, FontStyle.Bold),
+                Size = new Size(8, 28),
+                Location = new Point(26, 20),
+                BackColor = _renkAccent
+            };
+            YuvarlatBagla(pnlDot, 4);
+
+            Label lblBaslik = new Label
+            {
+                Text = "Soru Bankası Yönetimi",
+                Font = new Font("Segoe UI", 13.5f, FontStyle.Bold),
                 ForeColor = Color.White,
-                Location = new Point(20, 13),
+                Location = new Point(44, 12),
                 AutoSize = true
-            });
-
-            // Sol Panel: Ekleme / Güncelleme Formu
-            Panel pnlSol = new Panel
+            };
+            Label lblAltBaslik = new Label
             {
-                Location = new Point(15, 70),
-                Size = new Size(440, 555),
-                BackColor = Color.White,
-                BorderStyle = BorderStyle.FixedSingle
+                Text = "Yönetici Paneli  •  Soru ekleme, güncelleme, arama, filtreleme ve silme",
+                Font = new Font("Segoe UI", 8.8f),
+                ForeColor = Color.FromArgb(148, 163, 184),
+                Location = new Point(46, 38),
+                AutoSize = true
+            };
+            pnlTop.Controls.AddRange(new Control[] { pnlDot, lblBaslik, lblAltBaslik });
+
+            // ANA ESNEK YERLEŞİM (Sol: Form Kartı | Sağ: Filtre + Tablo + Sil)
+            TableLayoutPanel tlpAna = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                Padding = new Padding(22, 18, 22, 18),
+                BackColor = _renkBg
+            };
+            tlpAna.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 456f));
+            tlpAna.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            tlpAna.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+            // ── SOL PANEL: Soru Ekleme / Güncelleme Formu ──
+            Panel pnlSol = KartPanelOlustur(new Padding(0, 0, 14, 0), new Padding(18, 14, 18, 14));
+
+            Label lblSolBaslik = new Label
+            {
+                Text = "SORU DETAYLARI",
+                Font = new Font("Segoe UI", 8.2f, FontStyle.Bold),
+                ForeColor = _renkAccent,
+                Dock = DockStyle.Top,
+                Height = 24
             };
 
-            int y = 12;
-            pnlSol.Controls.Add(YeniLabel("Kategori:", 15, y));
+            // Alt Butonlar
+            TableLayoutPanel tlpSolBtn = new TableLayoutPanel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 48,
+                ColumnCount = 3,
+                RowCount = 1,
+                Padding = new Padding(0, 6, 0, 0),
+                BackColor = Color.White
+            };
+            tlpSolBtn.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+            tlpSolBtn.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+            tlpSolBtn.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34f));
+
+            Button btnEkle = ModernButon("Yeni Ekle", _renkYesil, _renkYesilHover, Color.White, new Padding(0, 0, 4, 0));
+            btnEkle.Click += BtnEkle_Click;
+
+            Button btnGuncelle = ModernButon("Güncelle", _renkAccent, _renkAccentHover, Color.White, new Padding(2, 0, 2, 0));
+            btnGuncelle.Click += BtnGuncelle_Click;
+
+            Button btnTemizle = ModernButon("Temizle", Color.FromArgb(241, 245, 249), Color.FromArgb(226, 232, 240), _renkKoyu, new Padding(4, 0, 0, 0));
+            btnTemizle.Click += (s, e) => FormuTemizle();
+
+            tlpSolBtn.Controls.Add(btnEkle, 0, 0);
+            tlpSolBtn.Controls.Add(btnGuncelle, 1, 0);
+            tlpSolBtn.Controls.Add(btnTemizle, 2, 0);
+
+            // Kaydırılabilir Form İçeriği
+            Panel pnlFormScroll = new Panel
+            {
+                Dock = DockStyle.Fill,
+                AutoScroll = true,
+                BackColor = Color.White,
+                Padding = new Padding(0, 2, 4, 6)
+            };
+
+            TableLayoutPanel tlpForm = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                ColumnCount = 1,
+                BackColor = Color.White
+            };
+            tlpForm.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+
+            // Satır 1: Kategori | Zorluk | Doğru
+            TableLayoutPanel tlpUstSecim = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 56,
+                ColumnCount = 3,
+                RowCount = 2,
+                Margin = new Padding(0, 2, 0, 6),
+                BackColor = Color.White
+            };
+            tlpUstSecim.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            tlpUstSecim.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+            tlpUstSecim.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+            tlpUstSecim.RowStyles.Add(new RowStyle(SizeType.Absolute, 20f));
+            tlpUstSecim.RowStyles.Add(new RowStyle(SizeType.Absolute, 32f));
+
+            tlpUstSecim.Controls.Add(YeniLabel("KATEGORİ"), 0, 0);
+            tlpUstSecim.Controls.Add(YeniLabel("ZORLUK"), 1, 0);
+            tlpUstSecim.Controls.Add(YeniLabel("DOĞRU"), 2, 0);
+
             cmbKategori = new ComboBox
             {
-                Location = new Point(15, y + 20),
-                Size = new Size(200, 26),
-                DropDownStyle = ComboBoxStyle.DropDownList
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 2, 8, 2),
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = new Font("Segoe UI", 9.5f)
             };
-            pnlSol.Controls.Add(cmbKategori);
-
-            pnlSol.Controls.Add(YeniLabel("Zorluk:", 230, y));
             cmbZorluk = new ComboBox
             {
-                Location = new Point(230, y + 20),
-                Size = new Size(90, 26),
-                DropDownStyle = ComboBoxStyle.DropDownList
+                Dock = DockStyle.Fill,
+                Margin = new Padding(2, 2, 8, 2),
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = new Font("Segoe UI", 9.5f)
             };
             cmbZorluk.Items.AddRange(new object[] { "A2", "B1", "B2", "C1" });
             cmbZorluk.SelectedIndex = 2;
-            pnlSol.Controls.Add(cmbZorluk);
 
-            pnlSol.Controls.Add(YeniLabel("Doğru:", 335, y));
             cmbDogru = new ComboBox
             {
-                Location = new Point(335, y + 20),
-                Size = new Size(85, 26),
-                DropDownStyle = ComboBoxStyle.DropDownList
+                Dock = DockStyle.Fill,
+                Margin = new Padding(2, 2, 0, 2),
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = new Font("Segoe UI", 9.5f)
             };
             cmbDogru.Items.AddRange(new object[] { "A", "B", "C", "D", "E" });
             cmbDogru.SelectedIndex = 0;
-            pnlSol.Controls.Add(cmbDogru);
 
-            y += 56;
-            pnlSol.Controls.Add(YeniLabel("Soru Metni:", 15, y));
+            tlpUstSecim.Controls.Add(cmbKategori, 0, 1);
+            tlpUstSecim.Controls.Add(cmbZorluk, 1, 1);
+            tlpUstSecim.Controls.Add(cmbDogru, 2, 1);
+
+            tlpForm.Controls.Add(tlpUstSecim);
+
+            // Soru Metni
+            tlpForm.Controls.Add(YeniLabel("SORU METNİ", new Padding(0, 6, 0, 3)));
             txtSoru = new TextBox
             {
-                Location = new Point(15, y + 20),
-                Size = new Size(405, 72),
+                Dock = DockStyle.Top,
+                Height = 76,
                 Multiline = true,
-                ScrollBars = ScrollBars.Vertical
+                ScrollBars = ScrollBars.Vertical,
+                Font = new Font("Segoe UI", 9.5f),
+                BackColor = Color.FromArgb(248, 250, 252),
+                ForeColor = _renkKoyu,
+                Margin = new Padding(0, 0, 0, 8)
             };
-            pnlSol.Controls.Add(txtSoru);
+            tlpForm.Controls.Add(txtSoru);
 
-            y += 100;
-            txtA = SikEkle(pnlSol, "A)", ref y);
-            txtB = SikEkle(pnlSol, "B)", ref y);
-            txtC = SikEkle(pnlSol, "C)", ref y);
-            txtD = SikEkle(pnlSol, "D)", ref y);
-            txtE = SikEkle(pnlSol, "E)", ref y);
+            // Şıklar A - E
+            tlpForm.Controls.Add(YeniLabel("SEÇENEKLER", new Padding(0, 2, 0, 3)));
+            txtA = SikEkle(tlpForm, "A)");
+            txtB = SikEkle(tlpForm, "B)");
+            txtC = SikEkle(tlpForm, "C)");
+            txtD = SikEkle(tlpForm, "D)");
+            txtE = SikEkle(tlpForm, "E)");
 
-            pnlSol.Controls.Add(YeniLabel("Çözüm Açıklaması (İsteğe Bağlı):", 15, y));
+            // Çözüm Açıklaması
+            tlpForm.Controls.Add(YeniLabel("ÇÖZÜM AÇIKLAMASI (İSTEĞE BAĞLI)", new Padding(0, 8, 0, 3)));
             txtAciklama = new TextBox
             {
-                Location = new Point(15, y + 20),
-                Size = new Size(405, 48),
+                Dock = DockStyle.Top,
+                Height = 60,
                 Multiline = true,
-                ScrollBars = ScrollBars.Vertical
+                ScrollBars = ScrollBars.Vertical,
+                Font = new Font("Segoe UI", 9.5f),
+                BackColor = Color.FromArgb(248, 250, 252),
+                ForeColor = _renkKoyu,
+                Margin = new Padding(0, 0, 0, 4)
             };
-            pnlSol.Controls.Add(txtAciklama);
+            tlpForm.Controls.Add(txtAciklama);
 
-            Button btnEkle = new Button
+            pnlFormScroll.Controls.Add(tlpForm);
+            pnlSol.Controls.Add(pnlFormScroll);
+            pnlSol.Controls.Add(tlpSolBtn);
+            pnlSol.Controls.Add(lblSolBaslik);
+
+            // ── SAĞ PANEL: Filtre Kartı + Soru Tablosu + Sil Butonu ──
+            TableLayoutPanel tlpSag = new TableLayoutPanel
             {
-                Text = "Yeni Ekle",
-                Location = new Point(15, 495),
-                Size = new Size(130, 40),
-                BackColor = Color.FromArgb(39, 174, 96),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Cursor = Cursors.Hand
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 3,
+                BackColor = Color.Transparent,
+                Margin = new Padding(0)
             };
-            btnEkle.FlatAppearance.BorderSize = 0;
-            btnEkle.Click += BtnEkle_Click;
-            pnlSol.Controls.Add(btnEkle);
+            tlpSag.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            tlpSag.RowStyles.Add(new RowStyle(SizeType.Absolute, 84f));
+            tlpSag.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            tlpSag.RowStyles.Add(new RowStyle(SizeType.Absolute, 54f));
 
-            Button btnGuncelle = new Button
+            // Filtre Kartı
+            Panel pnlFiltre = KartPanelOlustur(new Padding(0, 0, 0, 12), new Padding(16, 10, 16, 10));
+            TableLayoutPanel tlpFiltre = new TableLayoutPanel
             {
-                Text = "Güncelle",
-                Location = new Point(153, 495),
-                Size = new Size(130, 40),
-                BackColor = Color.FromArgb(41, 128, 185),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Cursor = Cursors.Hand
+                Dock = DockStyle.Fill,
+                ColumnCount = 3,
+                RowCount = 2,
+                BackColor = Color.White
             };
-            btnGuncelle.FlatAppearance.BorderSize = 0;
-            btnGuncelle.Click += BtnGuncelle_Click;
-            pnlSol.Controls.Add(btnGuncelle);
+            tlpFiltre.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48f));
+            tlpFiltre.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30f));
+            tlpFiltre.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22f));
+            tlpFiltre.RowStyles.Add(new RowStyle(SizeType.Absolute, 20f));
+            tlpFiltre.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
-            Button btnTemizle = new Button
-            {
-                Text = "Temizle",
-                Location = new Point(290, 495),
-                Size = new Size(130, 40),
-                BackColor = Color.FromArgb(127, 140, 141),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnTemizle.FlatAppearance.BorderSize = 0;
-            btnTemizle.Click += (s, e) => FormuTemizle();
-            pnlSol.Controls.Add(btnTemizle);
+            tlpFiltre.Controls.Add(YeniLabel("ARA (SORU / ÇÖZÜM)"), 0, 0);
+            tlpFiltre.Controls.Add(YeniLabel("KATEGORİ"), 1, 0);
+            tlpFiltre.Controls.Add(YeniLabel("ZORLUK"), 2, 0);
 
-            // Sağ Üst: Arama ve Filtreleme Alanı
-            Panel pnlFiltre = new Panel
-            {
-                Location = new Point(470, 70),
-                Size = new Size(620, 62),
-                BackColor = Color.White,
-                BorderStyle = BorderStyle.FixedSingle
-            };
-
-            pnlFiltre.Controls.Add(YeniLabel("Ara (Soru / Çözüm):", 12, 8));
             txtArama = new TextBox
             {
-                Location = new Point(12, 28),
-                Size = new Size(250, 26)
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 3, 12, 0),
+                Font = new Font("Segoe UI", 9.8f),
+                BackColor = Color.FromArgb(248, 250, 252),
+                ForeColor = _renkKoyu
             };
             txtArama.TextChanged += (s, e) => SorulariListele();
-            pnlFiltre.Controls.Add(txtArama);
 
-            pnlFiltre.Controls.Add(YeniLabel("Kategori:", 276, 8));
             cmbFiltreKategori = new ComboBox
             {
-                Location = new Point(276, 28),
-                Size = new Size(175, 26),
-                DropDownStyle = ComboBoxStyle.DropDownList
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 2, 12, 0),
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = new Font("Segoe UI", 9.5f)
             };
             cmbFiltreKategori.SelectedIndexChanged += (s, e) => SorulariListele();
-            pnlFiltre.Controls.Add(cmbFiltreKategori);
 
-            pnlFiltre.Controls.Add(YeniLabel("Zorluk:", 465, 8));
             cmbFiltreZorluk = new ComboBox
             {
-                Location = new Point(465, 28),
-                Size = new Size(140, 26),
-                DropDownStyle = ComboBoxStyle.DropDownList
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 2, 0, 0),
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = new Font("Segoe UI", 9.5f)
             };
             cmbFiltreZorluk.Items.AddRange(new object[] { "Tümü", "A2", "B1", "B2", "C1" });
             cmbFiltreZorluk.SelectedIndex = 0;
             cmbFiltreZorluk.SelectedIndexChanged += (s, e) => SorulariListele();
-            pnlFiltre.Controls.Add(cmbFiltreZorluk);
 
-            // Sağ Orta: Soru Listesi Tablosu
+            tlpFiltre.Controls.Add(txtArama, 0, 1);
+            tlpFiltre.Controls.Add(cmbFiltreKategori, 1, 1);
+            tlpFiltre.Controls.Add(cmbFiltreZorluk, 2, 1);
+            pnlFiltre.Controls.Add(tlpFiltre);
+
+            // Tablo Kartı
+            Panel pnlTabloKart = KartPanelOlustur(new Padding(0, 0, 0, 10), new Padding(12, 10, 12, 10));
             dgvSorular = new DataGridView
             {
-                Location = new Point(470, 142),
-                Size = new Size(620, 430),
+                Dock = DockStyle.Fill,
                 BackgroundColor = Color.White,
+                BorderStyle = BorderStyle.None,
+                CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
+                GridColor = _renkCerceve,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 MultiSelect = false,
                 ReadOnly = true,
                 AllowUserToAddRows = false,
-                RowHeadersVisible = false
+                AllowUserToDeleteRows = false,
+                AllowUserToResizeRows = false,
+                RowHeadersVisible = false,
+                EnableHeadersVisualStyles = false
+            };
+
+            dgvSorular.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+            dgvSorular.ColumnHeadersHeight = 38;
+            dgvSorular.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            dgvSorular.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
+            {
+                BackColor = _renkKoyu,
+                ForeColor = Color.White,
+                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+                Padding = new Padding(8, 0, 0, 0),
+                SelectionBackColor = _renkKoyu,
+                SelectionForeColor = Color.White
+            };
+
+            dgvSorular.RowTemplate.Height = 34;
+            dgvSorular.DefaultCellStyle = new DataGridViewCellStyle
+            {
+                BackColor = Color.White,
+                ForeColor = _renkKoyu,
+                Font = new Font("Segoe UI", 9.2f),
+                SelectionBackColor = Color.FromArgb(238, 242, 255),
+                SelectionForeColor = _renkKoyu,
+                Padding = new Padding(8, 0, 0, 0)
+            };
+            dgvSorular.AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle
+            {
+                BackColor = Color.FromArgb(248, 250, 252),
+                ForeColor = _renkKoyu,
+                SelectionBackColor = Color.FromArgb(238, 242, 255),
+                SelectionForeColor = _renkKoyu,
+                Padding = new Padding(8, 0, 0, 0)
             };
             dgvSorular.CellClick += DgvSorular_CellClick;
+            pnlTabloKart.Controls.Add(dgvSorular);
 
-            Button btnSil = new Button
-            {
-                Text = "Seçili Soruyu Sil",
-                Location = new Point(470, 582),
-                Size = new Size(620, 42),
-                BackColor = Color.FromArgb(192, 57, 43),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnSil.FlatAppearance.BorderSize = 0;
+            // Alt Sil Butonu
+            Button btnSil = ModernButon("Seçili Soruyu Sil", _renkKirmizi, _renkKirmiziHover, Color.White, new Padding(0, 2, 0, 0));
             btnSil.Click += BtnSil_Click;
 
-            this.Controls.AddRange(new Control[] { pnlTop, pnlSol, pnlFiltre, dgvSorular, btnSil });
+            tlpSag.Controls.Add(pnlFiltre, 0, 0);
+            tlpSag.Controls.Add(pnlTabloKart, 0, 1);
+            tlpSag.Controls.Add(btnSil, 0, 2);
+
+            tlpAna.Controls.Add(pnlSol, 0, 0);
+            tlpAna.Controls.Add(tlpSag, 1, 0);
+
+            this.Controls.Add(tlpAna);
+            this.Controls.Add(pnlTop);
+
+            // Önceki pencere boyutunu / tam ekran durumunu koru
+            if (LoginForm.SonPencereBoyutu.HasValue && LoginForm.SonPencereDurumu == FormWindowState.Normal)
+                this.Size = LoginForm.SonPencereBoyutu.Value;
+            this.WindowState = LoginForm.SonPencereDurumu;
+
+            this.FormClosing += (s, e) => PencereDurumunuKaydet();
         }
 
-        private Label YeniLabel(string text, int x, int y)
+        private void PencereDurumunuKaydet()
+        {
+            if (this.WindowState != FormWindowState.Minimized)
+                LoginForm.SonPencereDurumu = this.WindowState;
+            if (this.WindowState == FormWindowState.Normal)
+                LoginForm.SonPencereBoyutu = this.Size;
+        }
+
+        private Panel KartPanelOlustur(Padding margin, Padding padding)
+        {
+            Panel pnl = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Margin = margin,
+                Padding = padding,
+                BackColor = Color.White
+            };
+            pnl.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using var pen = new Pen(_renkCerceve, 1.4f);
+                using var path = YuvarlakYol(new Rectangle(0, 0, pnl.Width - 1, pnl.Height - 1), 12);
+                e.Graphics.DrawPath(pen, path);
+            };
+            pnl.Resize += (s, e) => pnl.Invalidate();
+            return pnl;
+        }
+
+        private Button ModernButon(string text, Color normalBg, Color hoverBg, Color foreColor, Padding margin)
+        {
+            var btn = new Button
+            {
+                Text = text,
+                Dock = DockStyle.Fill,
+                Margin = margin,
+                BackColor = normalBg,
+                ForeColor = foreColor,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            btn.FlatAppearance.BorderSize = 0;
+            YuvarlatBagla(btn, 9);
+            btn.MouseEnter += (s, e) => btn.BackColor = hoverBg;
+            btn.MouseLeave += (s, e) => btn.BackColor = normalBg;
+            return btn;
+        }
+
+        private Label YeniLabel(string text, Padding? margin = null)
         {
             return new Label
             {
                 Text = text,
-                Location = new Point(x, y),
                 AutoSize = true,
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(60, 60, 60)
+                Margin = margin ?? new Padding(0),
+                Font = new Font("Segoe UI", 7.6f, FontStyle.Bold),
+                ForeColor = _renkAltMetin
             };
         }
 
-        private TextBox SikEkle(Panel pnl, string etiket, ref int y)
+        private TextBox SikEkle(TableLayoutPanel tlpForm, string etiket)
         {
-            pnl.Controls.Add(new Label
+            TableLayoutPanel row = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 32,
+                ColumnCount = 2,
+                RowCount = 1,
+                Margin = new Padding(0, 1, 0, 3),
+                BackColor = Color.White
+            };
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 28f));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+
+            Label lbl = new Label
             {
                 Text = etiket,
-                Location = new Point(15, y + 4),
-                AutoSize = true,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold)
-            });
-            var txt = new TextBox
-            {
-                Location = new Point(45, y),
-                Size = new Size(375, 24)
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+                ForeColor = _renkKoyu
             };
-            pnl.Controls.Add(txt);
-            y += 33;
+
+            TextBox txt = new TextBox
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 3, 0, 0),
+                Font = new Font("Segoe UI", 9.5f),
+                BackColor = Color.FromArgb(248, 250, 252),
+                ForeColor = _renkKoyu
+            };
+
+            row.Controls.Add(lbl, 0, 0);
+            row.Controls.Add(txt, 1, 0);
+            tlpForm.Controls.Add(row);
             return txt;
+        }
+
+        private void YuvarlatBagla(Control c, int yaricap)
+        {
+            Yuvarlat(c, yaricap);
+            c.Resize += (s, e) =>
+            {
+                Yuvarlat(c, yaricap);
+                c.Invalidate();
+            };
+        }
+
+        private void Yuvarlat(Control c, int yaricap)
+        {
+            if (c.Width <= 0 || c.Height <= 0) return;
+            using var path = YuvarlakYol(new Rectangle(0, 0, c.Width, c.Height), yaricap);
+            var eski = c.Region;
+            c.Region = new Region(path);
+            eski?.Dispose();
+        }
+
+        private GraphicsPath YuvarlakYol(Rectangle rect, int yaricap)
+        {
+            var path = new GraphicsPath();
+            int d = yaricap * 2;
+            path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+            path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+            path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+            path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
         }
 
         private void KategorileriYukle()
@@ -346,7 +614,7 @@ namespace YDS_Haritasi.Forms
             dgvSorular.DataSource = dt;
 
             if (dgvSorular.Columns.Contains("Id"))
-                dgvSorular.Columns["Id"].Visible = false;
+                dgvSorular.Columns["Id"]!.Visible = false;
         }
 
         private void DgvSorular_CellClick(object? sender, DataGridViewCellEventArgs e)
